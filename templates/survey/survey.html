@@ -1,0 +1,151 @@
+{% extends "survey/base.html" %}
+{% block content %}
+<div class="row justify-content-center mt-3">
+  <div class="col-lg-8">
+    <div class="glass p-4">
+      <div class="d-flex justify-content-between align-items-center">
+        <h1 class="h4 fw-bold mb-0">{{ T.q_title }}</h1>
+        <div class="text-end">
+          <div class="text-secondary small">{{ T.ends_in }}</div>
+          <div class="fw-semibold timer" id="countdown">--</div>
+        </div>
+      </div>
+
+      <div class="progress my-3" style="height: 10px;">
+        <div id="prog" class="progress-bar" role="progressbar" style="width: 20%;"></div>
+      </div>
+
+      <form method="post" id="surveyForm">
+        {% csrf_token %}
+
+        <div class="step" data-step="1">
+          <h2 class="h5 mb-3">{{ T.q1 }}</h2>
+          <div class="d-flex align-items-center gap-3">
+            <input type="range" class="form-range" min="0" max="10" step="1" name="hours" id="hours" value="2" required>
+            <span class="badge text-bg-primary px-3 py-2" id="hoursVal">2</span>
+          </div>
+          <div class="text-secondary small">0–10 hours</div>
+        </div>
+
+        <div class="step d-none" data-step="2">
+          <h2 class="h5 mb-3">{{ T.q2 }}</h2>
+          <div class="row g-2">
+            {% for box in form.platforms %}
+              <div class="col-md-4">
+                <div class="form-check glass p-3">
+                  {{ box.tag }}
+                  <label class="form-check-label ms-2">{{ box.choice_label }}</label>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="step d-none" data-step="3">
+          <h2 class="h5 mb-3">{{ T.q3 }}</h2>
+          <div class="d-flex flex-wrap gap-2">
+            {% for val,label in form.fields.mood.choices %}
+              <div class="emoji-btn">
+                <input type="radio" name="mood" id="mood_{{ val }}" value="{{ val }}" required>
+                <label class="glass" for="mood_{{ val }}">{{ label }}</label>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="step d-none" data-step="4">
+          <h2 class="h5 mb-3">{{ T.q4 }}</h2>
+          <div class="d-flex flex-wrap gap-2">
+            {% for val,label in form.fields.productivity.choices %}
+              <input type="radio" class="btn-check" name="productivity" id="prod{{ val }}" value="{{ val }}" required>
+              <label class="btn btn-outline-primary" for="prod{{ val }}">{{ label }}</label>
+            {% endfor %}
+          </div>
+          <div class="text-secondary small mt-2">1 = low, 5 = high</div>
+        </div>
+
+        <div class="step d-none" data-step="5">
+          <h2 class="h5 mb-3">{{ T.q5 }}</h2>
+          <textarea class="form-control" name="suggestion" rows="3" maxlength="300" placeholder="Optional..."></textarea>
+          <div class="text-secondary small mt-2">{{ T.finish_draw }}</div>
+        </div>
+
+        <div class="d-flex justify-content-between mt-4">
+          <button class="btn btn-outline-primary" type="button" id="backBtn">{{ T.back }}</button>
+          <button class="btn btn-primary" type="button" id="nextBtn">{{ T.next }}</button>
+          <button class="btn btn-success d-none" type="submit" id="submitBtn">{{ T.submit }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const targetISO = "{{ survey.end_at|date:'c' }}";
+  const el = document.getElementById("countdown");
+  function tick(){
+    const t = Date.parse(targetISO);
+    const ms = t - Date.now();
+    if (ms <= 0) { el.textContent = "{{ T.ended }}"; return; }
+    const s = Math.floor(ms/1000);
+    const d = Math.floor(s/86400);
+    const h = Math.floor((s%86400)/3600);
+    const m = Math.floor((s%3600)/60);
+    const ss = s%60;
+    el.textContent = `${String(d).padStart(2,'0')}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(ss).padStart(2,'0')}s`;
+  }
+  tick(); setInterval(tick, 1000);
+
+  let step = 1;
+  const steps = [...document.querySelectorAll('.step')];
+  const prog = document.getElementById('prog');
+  const backBtn = document.getElementById('backBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const submitBtn = document.getElementById('submitBtn');
+
+  function showStep(n){
+    step = n;
+    steps.forEach(s => s.classList.add('d-none'));
+    document.querySelector(`.step[data-step="${n}"]`).classList.remove('d-none');
+    const pct = Math.round((n/steps.length)*100);
+    prog.style.width = pct + '%';
+    backBtn.disabled = (n === 1);
+    nextBtn.classList.toggle('d-none', n === steps.length);
+    submitBtn.classList.toggle('d-none', n !== steps.length);
+  }
+
+  function validateStep(n){
+    const current = document.querySelector(`.step[data-step="${n}"]`);
+    const required = current.querySelectorAll('[required]');
+    for (const el of required){
+      if (el.type === 'radio'){
+        const group = current.querySelectorAll(`input[type="radio"][name="${el.name}"]`);
+        if (![...group].some(x => x.checked)) return false;
+      } else if (el.type === 'checkbox'){
+        const group = current.querySelectorAll('input[type="checkbox"][name="platforms"]');
+        if (group.length && ![...group].some(x => x.checked)) return false;
+      } else {
+        if (!el.value) return false;
+      }
+    }
+    return true;
+  }
+
+  backBtn.addEventListener('click', ()=> showStep(Math.max(1, step-1)));
+  nextBtn.addEventListener('click', ()=>{
+    if (!validateStep(step)){
+      alert("Please complete this step.");
+      return;
+    }
+    showStep(Math.min(steps.length, step+1));
+  });
+
+  const hours = document.getElementById('hours');
+  const hoursVal = document.getElementById('hoursVal');
+  hours.addEventListener('input', ()=> hoursVal.textContent = hours.value);
+
+  showStep(1);
+</script>
+{% endblock %}

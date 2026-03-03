@@ -1,0 +1,102 @@
+{% extends "survey/base.html" %}
+{% block content %}
+<div class="row justify-content-center mt-3">
+  <div class="col-lg-8">
+    <div class="glass p-4">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div>
+          <h1 class="h4 fw-bold mb-1">{{ T.nav_status }}</h1>
+          <div class="text-secondary">{{ T.privacy_note }}</div>
+        </div>
+        <div class="text-end">
+          <div class="text-secondary small">
+            {% if state == "not_started" %}{{ T.starts_in }}{% else %}{{ T.ends_in }}{% endif %}
+          </div>
+          <div class="fw-semibold timer" id="countdown">--</div>
+        </div>
+      </div>
+
+      {% if participant %}
+        <hr class="my-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div>
+            <div class="text-secondary small">{{ T.label_you }}</div>
+            <div class="fs-5 fw-semibold">{{ participant.full_name }} {{ participant.surname }} ({{ participant.age }})</div>
+          </div>
+          <div>
+            {% if submitted %}
+              <span class="badge text-bg-success px-3 py-2">{{ T.badge_submitted }}/span>
+            {% else %}
+              <span class="badge text-bg-warning px-3 py-2">{{ T.badge_not_submitted }}/span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if not submitted and state == "open" %}
+          <div class="mt-3">
+            <a class="btn btn-primary" href="{% url 'survey:survey' %}">{{ T.continue_survey }}</a>
+          </div>
+        {% endif %}
+
+        {% if submitted %}
+          <div class="alert alert-success glass mt-4">
+            <div class="fw-semibold">{{ T.thanks }}</div>
+            <div class="text-secondary">{{ T.wait }}</div>
+          </div>
+        {% endif %}
+
+        {% if state == "ended" and submitted %}
+          {% if is_winner %}
+            <div class="glass p-4 mt-4 border border-success">
+              <h2 class="h4 fw-bold mb-2">{{ T.winner_title }}</h2>
+              <p class="mb-0">{{ T.admin_contact }} {{ T.public_info }} <span class="fw-semibold">{{ participant.full_name }} {{ participant.surname }} ({{ participant.age }})</span></p>
+              {% if participant.winner_photo %}
+                <div class="mt-3">
+                  <img class="img-fluid rounded-4" src="{{ participant.winner_photo.url }}" alt="Winner photo">
+                </div>
+              {% endif %}
+            </div>
+          {% elif is_pending_winner %}
+            <div class="alert alert-info glass mt-4">
+              <div class="fw-semibold">{{ T.pending_winner_title }}</div>
+              <div class="text-secondary">{{ T.pending_winner_text }}</div>
+            </div>
+          {% else %}
+            <div class="glass p-4 mt-4">
+              <h2 class="h5 fw-bold mb-2">{{ T.loser_title }}</h2>
+              <p class="mb-0">{{ T.loser_text }}</p>
+            </div>
+          {% endif %}
+        {% endif %}
+      {% else %}
+        <div class="alert alert-secondary glass mt-4">
+          <div class="fw-semibold">{{ T.no_participation_title }}</div>
+          <div class="text-secondary">{{ T.no_participation_text }}</div>
+        </div>
+        <a class="btn btn-primary" href="{% url 'survey:join' %}">{{ T.nav_join }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const state = "{{ state }}";
+  const targetISO = (state === "not_started") ? "{{ survey.start_at|date:'c' }}" : "{{ survey.end_at|date:'c' }}";
+  const el = document.getElementById("countdown");
+  function tick(){
+    const t = Date.parse(targetISO);
+    const ms = t - Date.now();
+    if (!isFinite(ms)) { el.textContent = "--"; return; }
+    if (ms <= 0) { el.textContent = "{{ T.ended }}"; return; }
+    const s = Math.floor(ms/1000);
+    const d = Math.floor(s/86400);
+    const h = Math.floor((s%86400)/3600);
+    const m = Math.floor((s%3600)/60);
+    const ss = s%60;
+    el.textContent = `${String(d).padStart(2,'0')}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(ss).padStart(2,'0')}s`;
+  }
+  tick(); setInterval(tick, 1000);
+</script>
+{% endblock %}

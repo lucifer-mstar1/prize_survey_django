@@ -1,0 +1,76 @@
+{% extends "survey/base.html" %}
+{% block content %}
+<div class="row g-4 align-items-stretch mt-2">
+  <div class="col-lg-7">
+    <div class="glass p-4 h-100">
+      <h1 class="display-6 fw-bold mb-2">{{ survey.title }}</h1>
+      <p class="lead mb-3">{{ T.tagline }}</p>
+
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="badge badge-soft rounded-pill px-3 py-2">{{ T.badge_time }}</span>
+        <span class="badge badge-soft rounded-pill px-3 py-2">{{ T.badge_prize }}</span>
+        <span class="badge badge-soft rounded-pill px-3 py-2">{{ T.badge_phone_private }}</span>
+      </div>
+
+      <div class="glass p-3 d-flex align-items-center justify-content-between">
+        <div>
+          <div class="text-secondary small">{{ T.people_joined }}</div>
+          <div class="fs-3 fw-semibold">{{ count }}</div>
+        </div>
+        <div class="text-end">
+          <div class="text-secondary small">
+            {% if state == "not_started" %}{{ T.starts_in }}{% else %}{{ T.ends_in }}{% endif %}
+          </div>
+          <div class="fs-3 fw-semibold timer" id="countdown">--</div>
+        </div>
+      </div>
+
+      <div class="mt-4 d-grid d-sm-flex gap-2">
+        <a class="btn btn-primary btn-lg" href="{% url 'survey:join' %}">{{ T.nav_join }}</a>
+        <a class="btn btn-outline-primary btn-lg" href="{% url 'survey:status' %}">{{ T.nav_status }}</a>
+      </div>
+
+      <div class="mt-3 text-secondary">
+        <small>{{ T.privacy_note }}</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="glass p-4 h-100">
+      <h2 class="h5 fw-semibold mb-3">{{ T.how_it_works }}</h2>
+      <ol class="mb-0">
+        <li>{{ T.how_1 }}</li>
+        <li>{{ T.how_2 }}</li>
+        <li>{{ T.how_3 }}</li>
+      </ol>
+      <hr class="my-4">
+      <p class="mb-0"><span class="fw-semibold">{{ T.fairness_title }}</span> {{ T.fairness_text }}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const state = "{{ state }}";
+  const targetISO = (state === "not_started") ? "{{ survey.start_at|date:'c' }}" : "{{ survey.end_at|date:'c' }}";
+  const el = document.getElementById("countdown");
+
+  function fmt(ms){
+    if (!isFinite(ms)) return "--";
+    if (ms <= 0) return "{{ T.ended }}";
+    const s = Math.floor(ms/1000);
+    const d = Math.floor(s/86400);
+    const h = Math.floor((s%86400)/3600);
+    const m = Math.floor((s%3600)/60);
+    const ss = s%60;
+    return `${String(d).padStart(2,'0')}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(ss).padStart(2,'0')}s`;
+  }
+  function tick(){
+    const t = Date.parse(targetISO);
+    el.textContent = fmt(t - Date.now());
+  }
+  tick(); setInterval(tick, 1000);
+</script>
+{% endblock %}
